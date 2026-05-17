@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Test Chatbox</title>
+    <meta name="csrf-token" content="test-token">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #f8f9fa;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* Chatbox Styles */
+        .chatbox {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 420px;
+            height: 650px;
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 25px 60px rgba(0, 119, 182, 0.25), 0 8px 20px rgba(0, 0, 0, 0.08);
+            display: none;
+            flex-direction: column;
+            z-index: 1000;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .chatbox.open {
+            display: flex;
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .chatbox-header {
+            background: linear-gradient(135deg, #0077b6 0%, #00b4d8 100%);
+            color: white;
+            padding: 24px 20px;
+            border-radius: 28px 28px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chatbox-header h4 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 800;
+            position: relative;
+            z-index: 1;
+            letter-spacing: -0.3px;
+        }
+
+        .chatbox-status {
+            font-size: 12px;
+            opacity: 0.8;
+            margin-top: 4px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .chatbox-close {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+        .chatbox-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message {
+            margin-bottom: 0;
+            padding: 12px 16px;
+            border-radius: 16px;
+            max-width: 85%;
+            word-wrap: break-word;
+            animation: slideIn 0.3s ease-out;
+            line-height: 1.5;
+            position: relative;
+            font-size: 14px;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #0077b6 0%, #0056a3 100%);
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+            border-radius: 16px 4px 16px 16px;
+            box-shadow: 0 4px 12px rgba(0, 119, 182, 0.2);
+            font-weight: 500;
+        }
+
+        .message.bot {
+            background: white;
+            color: #1e293b;
+            border: 1px solid #e3eff8;
+            box-shadow: 0 2px 8px rgba(0, 119, 182, 0.08);
+            border-radius: 4px 16px 16px 16px;
+        }
+
+        .message-time {
+            font-size: 11px;
+            opacity: 0.6;
+            margin-top: 4px;
+            text-align: right;
+        }
+
+        .message-status {
+            font-size: 11px;
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+
+        .typing-indicator {
+            display: none;
+            padding: 12px 16px;
+            background: white;
+            border: 1px solid #e3eff8;
+            border-radius: 4px 16px 16px 16px;
+            box-shadow: 0 2px 8px rgba(0, 119, 182, 0.08);
+            max-width: 85%;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: #0077b6;
+            border-radius: 50%;
+            animation: typing 1.4s ease-in-out infinite;
+        }
+
+        .typing-dot:nth-child(1) { animation-delay: 0s; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-8px); }
+        }
+
+        .chatbox-input {
+            display: flex;
+            padding: 16px;
+            gap: 10px;
+            border-top: 1px solid #e3eff8;
+            background: #f8f9fa;
+            border-radius: 0 0 28px 28px;
+            position: relative;
+        }
+
+        .chatbox-input input {
+            flex: 1;
+            padding: 12px 18px;
+            border: 2px solid #e3eff8;
+            border-radius: 20px;
+            font-size: 14px;
+            outline: none;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: all 0.3s ease;
+            background: white;
+            color: #1e293b;
+        }
+
+        .chatbox-input input:focus {
+            border-color: #0077b6;
+            box-shadow: 0 0 0 3px rgba(0, 119, 182, 0.1);
+        }
+
+        .chatbox-input button {
+            background: linear-gradient(135deg, #0077b6 0%, #0056a3 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 700;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 4px 12px rgba(0, 119, 182, 0.2);
+            font-size: 14px;
+        }
+
+        .chatbox-input button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 119, 182, 0.3);
+        }
+
+        .chatbox-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #0077b6 0%, #0056a3 100%);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 28px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 24px rgba(0, 119, 182, 0.3);
+            z-index: 999;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 8px 24px rgba(0, 119, 182, 0.3);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 12px 32px rgba(0, 119, 182, 0.5);
+                transform: scale(1.05);
+            }
+        }
+
+        .quick-replies {
+            display: none;
+            padding: 12px;
+            background: #f8f9fa;
+            border-top: 1px solid #e3eff8;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .quick-reply {
+            background: white;
+            border: 1px solid #e3eff8;
+            border-radius: 16px;
+            padding: 8px 16px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #1e293b;
+        }
+
+        .quick-reply:hover {
+            background: #0077b6;
+            color: white;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div style="text-align: center; padding: 50px;">
+        <h1>Test Chatbox</h1>
+        <p>Click the chat button to test the chatbox functionality.</p>
+    </div>
+
+    <!-- Chatbox -->
+    <div class="chatbox" id="chatbox">
+        <div class="chatbox-header">
+            <div>
+                <h4>Chat với chúng tôi</h4>
+                <div class="chatbox-status" id="chatbox-status">● Trực tuyến</div>
+            </div>
+            <button class="chatbox-close" id="chatbox-close">&times;</button>
+        </div>
+        <div class="chatbox-messages" id="chatbox-messages">
+            <div class="message bot">Xin chào! Tôi có thể giúp gì cho bạn? 😊</div>
+        </div>
+        <div class="typing-indicator" id="typing-indicator">
+            <div class="typing-dots">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+            </div>
+        </div>
+        <div class="quick-replies" id="quick-replies">
+            <div class="quick-reply" data-message="Tôi muốn xem thú cưng">🐾 Xem thú cưng</div>
+            <div class="quick-reply" data-message="Dịch vụ spa cho pet">✨ Dịch vụ Spa</div>
+            <div class="quick-reply" data-message="Giá cả như thế nào">💰 Hỏi giá</div>
+            <div class="quick-reply" data-message="Liên hệ hỗ trợ">📞 Liên hệ</div>
+        </div>
+        <div class="chatbox-input">
+            <input type="text" id="chatbox-input" placeholder="Nhập tin nhắn...">
+            <button id="chatbox-send"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <button class="chatbox-toggle" id="chatbox-toggle">
+        <i class="fas fa-comments"></i>
+    </button>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatbox = document.getElementById('chatbox');
+            const toggle = document.getElementById('chatbox-toggle');
+            const close = document.getElementById('chatbox-close');
+            const input = document.getElementById('chatbox-input');
+            const send = document.getElementById('chatbox-send');
+            const messages = document.getElementById('chatbox-messages');
+            const typingIndicator = document.getElementById('typing-indicator');
+            const quickReplies = document.getElementById('quick-replies');
+
+            let messageHistory = [];
+            let isTyping = false;
+
+            // Load message history from localStorage
+            loadMessageHistory();
+
+            toggle.addEventListener('click', function() {
+                chatbox.classList.toggle('open');
+                if (chatbox.classList.contains('open')) {
+                    input.focus();
+                    toggle.classList.remove('unread');
+                    // Show quick replies on first open
+                    if (messageHistory.length <= 1) {
+                        showQuickReplies();
+                    }
+                }
+            });
+
+            close.addEventListener('click', function() {
+                chatbox.classList.remove('open');
+            });
+
+            send.addEventListener('click', function() {
+                sendMessage();
+            });
+
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    sendMessage();
+                }
+            });
+
+            // Quick reply handlers
+            document.querySelectorAll('.quick-reply').forEach(reply => {
+                reply.addEventListener('click', function() {
+                    const message = this.getAttribute('data-message');
+                    input.value = message;
+                    sendMessage();
+                    hideQuickReplies();
+                });
+            });
+
+            function sendMessage() {
+                const text = input.value.trim();
+                if (text) {
+                    addMessage(text, 'user');
+                    input.value = '';
+                    send.disabled = true;
+
+                    // Show typing indicator
+                    showTypingIndicator();
+
+                    // Simulate API call delay
+                    setTimeout(() => {
+                        // Mock API response
+                        const mockResponse = {
+                            reply: "Cảm ơn bạn đã nhắn tin! Đây là phản hồi mẫu từ chatbox. Bạn có thể hỏi về thú cưng, phụ kiện, hoặc dịch vụ của chúng tôi.",
+                            products: [
+                                {
+                                    type: "pet",
+                                    id: 1,
+                                    name: "Buddy",
+                                    price: "1500000",
+                                    image: "/images/7.jpg"
+                                }
+                            ]
+                        };
+
+                        hideTypingIndicator();
+                        send.disabled = false;
+
+                        if (mockResponse.reply) {
+                            addMessage(mockResponse.reply, 'bot');
+                            playNotificationSound();
+                        }
+
+                        if (mockResponse.products && mockResponse.products.length) {
+                            // Show suggestions would go here
+                            console.log('Products:', mockResponse.products);
+                        }
+                    }, 1000 + Math.random() * 2000); // Random delay 1-3s
+                }
+            }
+
+            function addMessage(text, sender, timestamp = null) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}`;
+
+                const messageText = document.createElement('div');
+                messageText.textContent = text;
+                messageDiv.appendChild(messageText);
+
+                if (timestamp) {
+                    const timeDiv = document.createElement('div');
+                    timeDiv.className = 'message-time';
+                    timeDiv.textContent = timestamp;
+                    messageDiv.appendChild(timeDiv);
+                } else {
+                    const now = new Date();
+                    const timeString = now.toLocaleTimeString('vi-VN', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                    const timeDiv = document.createElement('div');
+                    timeDiv.className = 'message-time';
+                    timeDiv.textContent = timeString;
+                    messageDiv.appendChild(timeDiv);
+                }
+
+                if (sender === 'user') {
+                    const statusDiv = document.createElement('div');
+                    statusDiv.className = 'message-status sent';
+                    statusDiv.innerHTML = '<i class="fas fa-check"></i>';
+                    messageDiv.appendChild(statusDiv);
+
+                    // Mark as delivered after a short delay
+                    setTimeout(() => {
+                        statusDiv.className = 'message-status delivered';
+                        statusDiv.innerHTML = '<i class="fas fa-check-double"></i>';
+                    }, 1000);
+                }
+
+                messages.appendChild(messageDiv);
+                messages.scrollTop = messages.scrollHeight;
+
+                // Save to history
+                messageHistory.push({
+                    text: text,
+                    sender: sender,
+                    timestamp: timestamp || new Date().toISOString()
+                });
+                saveMessageHistory();
+
+                // Animate message appearance
+                messageDiv.style.animation = 'none';
+                setTimeout(() => {
+                    messageDiv.style.animation = '';
+                }, 10);
+            }
+
+            function showTypingIndicator() {
+                typingIndicator.style.display = 'flex';
+                messages.scrollTop = messages.scrollHeight;
+                isTyping = true;
+            }
+
+            function hideTypingIndicator() {
+                typingIndicator.style.display = 'none';
+                isTyping = false;
+            }
+
+            function showQuickReplies() {
+                quickReplies.style.display = 'flex';
+            }
+
+            function hideQuickReplies() {
+                quickReplies.style.display = 'none';
+            }
+
+            function playNotificationSound() {
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+
+                    oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                    oscillator.frequency.setValueAtTime(600, audioContext.currentTime + 0.1);
+
+                    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+
+                    oscillator.start(audioContext.currentTime);
+                    oscillator.stop(audioContext.currentTime + 0.3);
+                } catch (e) {
+                    // Fallback: no sound if Web Audio API not supported
+                }
+            }
+
+            function saveMessageHistory() {
+                try {
+                    localStorage.setItem('chatbox_history', JSON.stringify(messageHistory.slice(-50)));
+                } catch (e) {
+                    // localStorage not available
+                }
+            }
+
+            function loadMessageHistory() {
+                try {
+                    const history = localStorage.getItem('chatbox_history');
+                    if (history) {
+                        messageHistory = JSON.parse(history);
+                        messageHistory.forEach(msg => {
+                            addMessage(msg.text, msg.sender, new Date(msg.timestamp).toLocaleTimeString('vi-VN', {
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            }));
+                        });
+                    }
+                } catch (e) {
+                    // localStorage not available or corrupted
+                }
+            }
+
+            // Auto-scroll when new messages arrive
+            const observer = new MutationObserver(() => {
+                if (!isTyping) {
+                    messages.scrollTop = messages.scrollHeight;
+                }
+            });
+            observer.observe(messages, { childList: true });
+
+            // Status updates
+            function updateStatus() {
+                const now = new Date();
+                const hour = now.getHours();
+                if (hour >= 8 && hour <= 18) {
+                    document.getElementById('chatbox-status').textContent = '● Trực tuyến';
+                    document.getElementById('chatbox-status').style.color = '#10b981';
+                } else {
+                    document.getElementById('chatbox-status').textContent = '● Offline';
+                    document.getElementById('chatbox-status').style.color = '#6b7280';
+                }
+            }
+
+            updateStatus();
+            setInterval(updateStatus, 60000); // Update every minute
+        });
+    </script>
+</body>
+</html>
